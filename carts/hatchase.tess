@@ -5,6 +5,7 @@ title=Hat Chase
 author=Stephen Wilson
 version=1
 players=1
+quality=hq
 source=Adventures on Puppy Coast (puppy-coast-voxel)
 model.betsy.frames=run0,run1,run2,run3,idle,zoom
 model.sunday.frames=run0,run1,run2,run3,idle,carried
@@ -7049,8 +7050,11 @@ function build_world()
         local d = 2 + round(1.6 + 1.5 * sin(x * 0.13) + 1.2 * sin(x * 0.31 + z * 0.2) + (z - 104) * 0.08)
         h = max(2, min(6, d))
         c = n > 0.5 and C.dune_a or C.dune_b
-        if hash(x, z, 9) < 0.18 then
-          seg(x, z, h, h + 2 + floor(hash(x, z, 4) * 3), hash(x, z, 7) > 0.5 and C.grass_a or C.grass_b)
+        -- Let dune grass grow in little wind-shaped patches instead of a solid picket line.
+        local patch = hash(floor(x / 4), floor(z / 4), 13)
+        if patch > 0.48 and hash(x, z, 9) < 0.26 then
+          local tuft = 2 + floor(hash(x, z, 4) * 4)
+          seg(x, z, h, h + tuft, hash(x, z, 7) > 0.5 and C.grass_a or C.grass_b)
         end
       end
       -- Rocky headland in the north-west corner.
@@ -7129,6 +7133,31 @@ function build_world()
     end
   end
 
+  -- A few bright, carefully spaced parasols and towels make the open beach feel lived in.
+  -- They sit near the waterline, leaving the broad central running area clear.
+  local function beach_set(x, old_z, canopy, towel)
+    local y, g = 127 - old_z, H(x, old_z)
+    mbox(x, y, g, x, y, g + 8, C.wood) -- slim wooden pole
+    for xoff = -5, 4, 2 do
+      local centre = abs(xoff + 1)
+      local half_depth = 2 + floor((5 - centre) * 0.55)
+      local top = g + 7 + round(2 - centre * 0.35)
+      local stripe = ((xoff + 5) // 2) % 2 == 0 and canopy or C.white
+      mbox(x + xoff, y - half_depth, top, x + xoff + 1, y + half_depth, top + 1, stripe)
+    end
+    mbox(x - 1, y - 1, g + 10, x + 1, y + 1, g + 10, C.gold) -- sunlit finial
+
+    local tx, ty = x + 8, y
+    local tg = H(tx, old_z)
+    mbox(tx - 2, ty - 4, tg, tx + 3, ty + 4, tg, C.white)
+    for dx = -1, 2 do
+      if dx % 2 == 0 then mbox(tx + dx, ty - 4, tg, tx + dx, ty + 4, tg, towel) end
+    end
+    mbox(tx - 2, ty - 4, tg, tx + 3, ty - 4, tg, C.gold)
+  end
+  beach_set(26, 78, C.red, C.blue)
+  beach_set(78, 83, C.blue, C.red)
+
   -- Wooden fence posts along the dunes.
   for x = 16, 103, 7 do
     local z = 103
@@ -7138,11 +7167,35 @@ function build_world()
   end
 
   -- Ground columns, then everything standing on them.
+  -- Sample the old 128² height map at half-voxel intervals for the 256² machine.
+  -- This softens shoreline and dune steps without changing the game's collision heights.
+  local function sub_height(x, z, dx, dy, current)
+    local xa, xb, tx = dx == 0 and x - 1 or x, dx == 0 and x or x + 1, dx == 0 and 0.75 or 0.25
+    -- Tessera y is reversed from the source beach z axis.
+    local za, zb, tz = dy == 0 and z or z - 1, dy == 0 and z + 1 or z, dy == 0 and 0.25 or 0.75
+    local function sample(sx, sz)
+      if sx < 0 or sz < 0 or sx >= W or sz >= D then return current end
+      return baseTop[cell(sx, sz)]
+    end
+    local a = sample(xa, za) * (1 - tx) + sample(xb, za) * tx
+    local b = sample(xa, zb) * (1 - tx) + sample(xb, zb) * tx
+    return round((a * (1 - tz) + b * tz) * 2)
+  end
   for z = 0, D - 1 do
     local y = 127 - z
     for x = 0, W - 1 do
       local i = cell(x, z)
-      if baseTop[i] > 0 then mbox(x, y, 0, x, y, baseTop[i] - 1, baseCol[i]) end
+      if baseTop[i] > 0 then
+        for dx = 0, 1 do
+          for dy = 0, 1 do
+            local h = sub_height(x, z, dx, dy, baseTop[i])
+            if h > 0 then
+              local px, py = x * 2 + dx, y * 2 + dy
+              api_mbox(px, py, 0, px, py, h - 1, baseCol[i])
+            end
+          end
+        end
+      end
     end
   end
   for _, s in ipairs(segs) do

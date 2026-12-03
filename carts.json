@@ -163,16 +163,17 @@
       "beach",
       "open-world",
       "3D",
-      "story"
+      "story",
+      "hq"
     ],
     "description": "Steer Betsy or Sunday along the beach and catch the runaway hat across three rounds (midday, afternoon, sunset). Features heavy animated voxel ocean waves and terrain.",
     "featured": true,
     "cartFile": "carts/hatchase.tess",
     "pictureFile": "carts/hatchase.tess.png",
     "stats": {
-      "codeLines": 1156,
-      "fileSizeBytes": 528817,
-      "pngSizeBytes": 74425,
+      "codeLines": 1209,
+      "fileSizeBytes": 531177,
+      "pngSizeBytes": 77043,
       "modelsCount": 10
     }
   },
